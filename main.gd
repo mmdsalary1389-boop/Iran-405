@@ -14,6 +14,7 @@ var rainy := false
 var traffic: Array[Node3D] = []
 var traffic_speed := 17.0
 var wet_road_material: StandardMaterial3D
+var touch_actions: Dictionary = {}
 
 func _ready() -> void:
     _setup_environment()
@@ -30,6 +31,40 @@ func _process(delta: float) -> void:
         if vehicle.position.z > 18.0:
             vehicle.position.z = -150.0 - randf_range(0.0, 100.0)
             vehicle.position.x = [-3.0, 0.0, 3.0][randi() % 3]
+
+func _input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            var action := _touch_action_at(event.position)
+            if action != "":
+                touch_actions[event.index] = action
+        else:
+            touch_actions.erase(event.index)
+        _apply_touch_actions()
+    elif event is InputEventScreenDrag:
+        if touch_actions.has(event.index):
+            var action := _touch_action_at(event.position)
+            if action == "":
+                touch_actions.erase(event.index)
+            else:
+                touch_actions[event.index] = action
+            _apply_touch_actions()
+
+func _touch_action_at(point: Vector2) -> String:
+    var size := get_viewport().get_visible_rect().size
+    if point.y < size.y * 0.68:
+        return ""
+    if point.x < size.x * 0.48:
+        return "left" if point.x < size.x * 0.24 else "right"
+    if point.x > size.x * 0.52:
+        return "brake" if point.x < size.x * 0.76 else "gas"
+    return ""
+
+func _apply_touch_actions() -> void:
+    car.touch_left = touch_actions.values().has("left")
+    car.touch_right = touch_actions.values().has("right")
+    car.touch_gas = touch_actions.values().has("gas")
+    car.touch_brake = touch_actions.values().has("brake")
 
 func _setup_environment() -> void:
     var env := world_environment.environment
@@ -51,7 +86,7 @@ func _build_hud() -> void:
     add_child(layer)
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    root.mouse_filter = Control.MOUSE_FILTER_PASS
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(root)
 
     var top := VBoxContainer.new()
@@ -82,44 +117,10 @@ func _build_hud() -> void:
     dash_label.add_theme_font_size_override("font_size", 14)
     dashboard_panel.add_child(dash_label)
 
-    var controls := HBoxContainer.new()
-    controls.anchor_left = 0.0
-    controls.anchor_top = 1.0
-    controls.anchor_right = 1.0
-    controls.anchor_bottom = 1.0
-    controls.offset_left = 14
-    controls.offset_top = -112
-    controls.offset_right = -14
-    controls.offset_bottom = -14
-    controls.alignment = BoxContainer.ALIGNMENT_CENTER
-    controls.add_theme_constant_override("separation", 9)
-    root.add_child(controls)
-
-    var steer_box := VBoxContainer.new()
-    steer_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    controls.add_child(steer_box)
-    var steer_title := Label.new()
-    steer_title.text = "فرمان"
-    steer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    steer_box.add_child(steer_title)
-    var steer_row := HBoxContainer.new()
-    steer_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    steer_box.add_child(steer_row)
-    _add_hold_button(steer_row, "⟲", "left", 64)
-    _add_hold_button(steer_row, "⟳", "right", 64)
-
-    var pedal_box := VBoxContainer.new()
-    pedal_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    controls.add_child(pedal_box)
-    var pedal_title := Label.new()
-    pedal_title.text = "رانندگی"
-    pedal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    pedal_box.add_child(pedal_title)
-    var pedal_row := HBoxContainer.new()
-    pedal_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    pedal_box.add_child(pedal_row)
-    _add_hold_button(pedal_row, "ترمز", "brake", 76)
-    _add_hold_button(pedal_row, "گاز", "gas", 76)
+    _add_touch_visual(root, "◀", 0.025, 0.70, 0.205, 0.96)
+    _add_touch_visual(root, "▶", 0.245, 0.70, 0.425, 0.96)
+    _add_touch_visual(root, "ترمز / دنده عقب", 0.575, 0.70, 0.775, 0.96)
+    _add_touch_visual(root, "گاز", 0.795, 0.70, 0.975, 0.96)
 
     var menu := HBoxContainer.new()
     menu.position = Vector2(18, 154)
@@ -129,26 +130,26 @@ func _build_hud() -> void:
     _add_action_button(menu, "شب/روز", _toggle_day_night)
     _add_action_button(menu, "هوا", _toggle_weather)
 
-func _add_hold_button(parent: Node, caption: String, action: String, width: float) -> void:
+func _add_touch_visual(parent: Control, caption: String, left: float, top: float, right: float, bottom: float) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(width, 58)
-    button.add_theme_font_size_override("font_size", 18)
-    button.button_down.connect(func() -> void: _set_control(action, true))
-    button.button_up.connect(func() -> void: _set_control(action, false))
+    button.anchor_left = left
+    button.anchor_top = top
+    button.anchor_right = right
+    button.anchor_bottom = bottom
+    button.offset_left = 3
+    button.offset_top = 3
+    button.offset_right = -3
+    button.offset_bottom = -3
+    button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    button.add_theme_font_size_override("font_size", 23)
     parent.add_child(button)
-
-func _set_control(action: String, pressed: bool) -> void:
-    match action:
-        "gas": car.touch_gas = pressed
-        "brake": car.touch_brake = pressed
-        "left": car.touch_steering = -1.0 if pressed else 0.0
-        "right": car.touch_steering = 1.0 if pressed else 0.0
 
 func _add_action_button(parent: Node, caption: String, callback: Callable) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(76, 38)
+    button.custom_minimum_size = Vector2(76, 42)
+    button.add_theme_font_size_override("font_size", 16)
     button.pressed.connect(callback)
     parent.add_child(button)
 
