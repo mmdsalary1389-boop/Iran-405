@@ -10,6 +10,7 @@ extends CharacterBody3D
 var current_speed: float = 0.0
 var touch_left := false
 var touch_right := false
+var touch_steer := 0.0
 var touch_gas := false
 var touch_brake := false
 var headlights_on := false
@@ -152,10 +153,13 @@ func _physics_process(delta: float) -> void:
     var gas := Input.is_action_pressed("gas") or touch_gas
     var brake := Input.is_action_pressed("brake") or touch_brake
     var steering := Input.get_axis("left", "right")
-    if touch_left:
-        steering -= 1.0
-    if touch_right:
-        steering += 1.0
+    if absf(touch_steer) > 0.02:
+        steering = touch_steer
+    else:
+        if touch_left:
+            steering -= 1.0
+        if touch_right:
+            steering += 1.0
     steering = clampf(steering, -1.0, 1.0)
 
     if gas and not brake:
