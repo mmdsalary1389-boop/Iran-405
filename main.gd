@@ -84,13 +84,22 @@ func _setup_environment() -> void:
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.62, 0.68, 0.78)
-    env.ambient_light_energy = 0.8
+    env.ambient_light_energy = 0.72
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.glow_enabled = true
+    # High-quality ambient occlusion (rendered by supported Forward+ devices).
+    env.ssao_enabled = true
+    env.ssao_radius = 2.0
+    env.ssao_intensity = 1.35
+    env.ssao_power = 1.4
+    sun.rotation_degrees = Vector3(-12.0, -28.0, 0.0)
     sun.shadow_enabled = true
+    sun.shadow_blur = 4
     sun.directional_shadow_max_distance = 160.0
-    sun.light_energy = 1.25
+    sun.light_energy = 1.05
+    sun.light_color = Color(1.0, 0.68, 0.42)
     _make_sun_disc()
+    _add_city_reflection_probe()
 
 func _make_sun_disc() -> void:
     sun_mesh = MeshInstance3D.new()
@@ -127,9 +136,7 @@ func _build_city() -> void:
     ground.position.y = -0.65
     add_child(ground)
 
-    var road_mat := StandardMaterial3D.new()
-    road_mat.albedo_color = Color(0.075, 0.082, 0.09)
-    road_mat.roughness = 0.78
+    var road_mat := _make_asphalt_material(false)
     var line_mat := StandardMaterial3D.new()
     line_mat.albedo_color = Color(0.88, 0.82, 0.62)
     line_mat.emission_enabled = true
@@ -141,6 +148,7 @@ func _build_city() -> void:
             _add_city_box("LaneMark", Vector3(j * 23.0, 0.01, i * 48.0), Vector3(5.0, 0.025, 0.18), line_mat, false)
             _add_city_box("LaneMark", Vector3(i * 48.0, 0.01, j * 23.0), Vector3(0.18, 0.025, 5.0), line_mat, false)
     _add_asphalt_cracks(road_mat)
+    _add_wet_puddles()
     _add_city_buildings()
 
 func _add_city_box(node_name: String, pos: Vector3, dimensions: Vector3, material: Material, solid: bool) -> void:
@@ -163,6 +171,80 @@ func _add_city_box(node_name: String, pos: Vector3, dimensions: Vector3, materia
     holder.add_child(mesh_node)
     holder.position = pos
     add_child(holder)
+
+
+func _make_asphalt_material(wet: bool) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.19, 0.20, 0.21) if wet else Color(0.075, 0.082, 0.09)
+    material.roughness = 0.2 if wet else 0.86
+    material.metallic = 0.12 if wet else 0.0
+
+    var albedo_noise := NoiseTexture2D.new()
+    var noise := FastNoiseLite.new()
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    noise.frequency = 0.075
+    noise.fractal_octaves = 4
+    albedo_noise.noise = noise
+    albedo_noise.width = 512
+    albedo_noise.height = 512
+    albedo_noise.seamless = true
+    material.albedo_texture = albedo_noise
+
+    var normal_noise := NoiseTexture2D.new()
+    var normal_source := FastNoiseLite.new()
+    normal_source.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    normal_source.frequency = 0.11
+    normal_source.fractal_octaves = 3
+    normal_noise.noise = normal_source
+    normal_noise.width = 512
+    normal_noise.height = 512
+    normal_noise.as_normal_map = true
+    normal_noise.bump_strength = 0.7
+    material.normal_enabled = true
+    material.normal_texture = normal_noise
+
+    var rough_noise := NoiseTexture2D.new()
+    var rough_source := FastNoiseLite.new()
+    rough_source.noise_type = FastNoiseLite.TYPE_CELLULAR
+    rough_source.frequency = 0.045
+    rough_noise.noise = rough_source
+    rough_noise.width = 512
+    rough_noise.height = 512
+    material.roughness_texture = rough_noise
+    return material
+
+func _add_wet_puddles() -> void:
+    var puddle_material := StandardMaterial3D.new()
+    puddle_material.albedo_color = Color(0.12, 0.16, 0.19, 0.82)
+    puddle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    puddle_material.roughness = 0.07
+    puddle_material.metallic = 0.28
+    for i in range(46):
+        var puddle := MeshInstance3D.new()
+        var mesh := SphereMesh.new()
+        mesh.radial_segments = 24
+        mesh.rings = 12
+        mesh.radius = randf_range(0.45, 1.8)
+        mesh.height = 0.025
+        puddle.mesh = mesh
+        puddle.material_override = puddle_material
+        var x := randf_range(-220.0, 220.0)
+        var z := randf_range(-220.0, 220.0)
+        if minf(absf(x - roundf(x / 48.0) * 48.0), absf(z - roundf(z / 48.0) * 48.0)) > 6.0:
+            continue
+        puddle.position = Vector3(x, 0.025, z)
+        puddle.scale = Vector3(randf_range(1.0, 1.8), 1.0, randf_range(0.65, 1.2))
+        add_child(puddle)
+
+func _add_city_reflection_probe() -> void:
+    var probe := ReflectionProbe.new()
+    probe.name = "WetRoadReflectionProbe"
+    probe.position = Vector3(0.0, 4.0, 0.0)
+    probe.size = Vector3(220.0, 35.0, 220.0)
+    probe.intensity = 1.15
+    probe.max_distance = 180.0
+    probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
+    add_child(probe)
 
 func _add_asphalt_cracks(road_mat: Material) -> void:
     var crack_mat := StandardMaterial3D.new()
@@ -357,13 +439,12 @@ func _toggle_day_night() -> void:
 
 func _toggle_weather() -> void:
     rainy = not rainy
-    var road_mat := StandardMaterial3D.new()
-    road_mat.albedo_color = Color(0.055, 0.065, 0.075) if rainy else Color(0.075, 0.082, 0.09)
-    road_mat.roughness = 0.18 if rainy else 0.78
-    road_mat.metallic = 0.22 if rainy else 0.0
+    var road_mat := _make_asphalt_material(rainy)
     for node in get_children():
-        if node is MeshInstance3D and node.name == "RoadSurface":
-            node.material_override = road_mat
+        if node is Node3D and (node.name == "RoadEastWest" or node.name == "RoadNorthSouth"):
+            var road_mesh := node.get_node_or_null("MeshInstance3D") as MeshInstance3D
+            if road_mesh:
+                road_mesh.material_override = road_mat
     status_label.text = "هوا: بارانی" if rainy else "هوا: صاف"
 
 func _spawn_traffic() -> void:
