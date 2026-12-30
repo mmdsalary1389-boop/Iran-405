@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://Car.tscn" id="1_car"]
 [ext_resource type="PackedScene" path="res://Road.tscn" id="2_road"]
@@ -7,6 +7,12 @@
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
 background_color = Color(0.42, 0.65, 0.85, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.65, 0.7, 0.8, 1)
+ambient_light_energy = 0.8
+
+[sub_resource type="BoxShape3D" id="GroundShape"]
+size = Vector3(12, 0.2, 240)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("3_main")
