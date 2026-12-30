@@ -1,94 +1,80 @@
-
-[gd_scene load_steps=6 format=3]
-
-[sub_resource type="BoxMesh" id="RoadMesh"]
-material = SubResource("RoadMaterial")
-size = Vector3(12, 0.2, 200)
-
-[sub_resource type="BoxShape3D" id="RoadShape"]
-size = Vector3(12, 0.2, 200)
+[gd_scene load_steps=5 format=3]
 
 [sub_resource type="StandardMaterial3D" id="RoadMaterial"]
-albedo_color = Color(0.09, 0.1, 0.11, 1)
+albedo_color = Color(0.075, 0.085, 0.095, 1)
 roughness = 0.42
-
-[sub_resource type="BoxMesh" id="LineMesh"]
-size = Vector3(0.16, 0.025, 5)
 
 [sub_resource type="StandardMaterial3D" id="LineMaterial"]
 albedo_color = Color(0.95, 0.9, 0.7, 1)
+emission_enabled = true
+emission = Color(0.35, 0.32, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="RoadMesh"]
+material = SubResource("RoadMaterial")
+size = Vector3(12, 0.2, 240)
+
+[sub_resource type="BoxMesh" id="LineMesh"]
+material = SubResource("LineMaterial")
+size = Vector3(0.14, 0.025, 5)
 
 [node name="Road" type="StaticBody3D"]
 
 [node name="Surface" type="MeshInstance3D" parent="."]
-position = Vector3(0, -0.1, 0)
+position = Vector3(0, -0.1, -30)
 mesh = SubResource("RoadMesh")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, -0.1, 0)
-shape = SubResource("RoadShape")
+position = Vector3(0, -0.1, -30)
+shape = BoxShape3D.new()
 
 [node name="Line1" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 90)
+position = Vector3(0, 0.015, 80)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line2" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 75)
+position = Vector3(0, 0.015, 65)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line3" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 60)
+position = Vector3(0, 0.015, 50)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line4" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 45)
+position = Vector3(0, 0.015, 35)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line5" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 30)
+position = Vector3(0, 0.015, 20)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line6" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 15)
+position = Vector3(0, 0.015, 5)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line7" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 0)
+position = Vector3(0, 0.015, -10)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line8" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -15)
+position = Vector3(0, 0.015, -25)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line9" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -30)
+position = Vector3(0, 0.015, -40)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line10" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -45)
+position = Vector3(0, 0.015, -55)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line11" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -60)
+position = Vector3(0, 0.015, -70)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line12" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -75)
+position = Vector3(0, 0.015, -85)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
 
 [node name="Line13" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -90)
+position = Vector3(0, 0.015, -100)
 mesh = SubResource("LineMesh")
-material_override = SubResource("LineMaterial")
