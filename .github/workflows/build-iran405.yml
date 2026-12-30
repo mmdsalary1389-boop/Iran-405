@@ -1,0 +1,45 @@
+name: Build IRAN 405 Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-iran405.yml"
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout game source
+        uses: actions/checkout@v4
+        with:
+          ref: feature/iran405-playable-foundation
+          lfs: true
+
+      - name: Configure Android export templates
+        shell: bash
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config
+          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot ~/.config/; fi
+          if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
+            cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
+          fi
+
+      - name: Validate and export APK
+        shell: bash
+        run: |
+          mkdir -p build
+          godot --headless --path . --editor --quit
+          godot --headless --path . --export-debug "Android" build/IRAN-405-debug.apk
+          test -s build/IRAN-405-debug.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: IRAN-405-Android-APK
+          path: build/IRAN-405-debug.apk
+          if-no-files-found: error
+          retention-days: 14
