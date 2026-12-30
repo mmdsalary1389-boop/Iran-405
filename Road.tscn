@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [sub_resource type="StandardMaterial3D" id="RoadMaterial"]
 albedo_color = Color(0.075, 0.085, 0.095, 1)
@@ -13,6 +13,9 @@ emission = Color(0.35, 0.32, 0.22, 1)
 material = SubResource("RoadMaterial")
 size = Vector3(12, 0.2, 240)
 
+[sub_resource type="BoxShape3D" id="RoadShape"]
+size = Vector3(12, 0.2, 240)
+
 [sub_resource type="BoxMesh" id="LineMesh"]
 material = SubResource("LineMaterial")
 size = Vector3(0.14, 0.025, 5)
@@ -25,56 +28,44 @@ mesh = SubResource("RoadMesh")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, -0.1, -30)
-shape = BoxShape3D.new()
+shape = SubResource("RoadShape")
 
 [node name="Line1" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, 80)
 mesh = SubResource("LineMesh")
-
 [node name="Line2" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, 65)
 mesh = SubResource("LineMesh")
-
 [node name="Line3" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, 50)
 mesh = SubResource("LineMesh")
-
 [node name="Line4" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, 35)
 mesh = SubResource("LineMesh")
-
 [node name="Line5" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, 20)
 mesh = SubResource("LineMesh")
-
 [node name="Line6" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, 5)
 mesh = SubResource("LineMesh")
-
 [node name="Line7" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -10)
 mesh = SubResource("LineMesh")
-
 [node name="Line8" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -25)
 mesh = SubResource("LineMesh")
-
 [node name="Line9" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -40)
 mesh = SubResource("LineMesh")
-
 [node name="Line10" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -55)
 mesh = SubResource("LineMesh")
-
 [node name="Line11" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -70)
 mesh = SubResource("LineMesh")
-
 [node name="Line12" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -85)
 mesh = SubResource("LineMesh")
-
 [node name="Line13" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.015, -100)
 mesh = SubResource("LineMesh")
