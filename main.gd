@@ -330,7 +330,7 @@ func _start_driving() -> void:
         lobby.visible = false
     if game_hud:
         game_hud.visible = true
-    car.global_position = Vector3(0, 0.15, 0)
+    car.global_position = Vector3(0, -0.33, 0)
     car.rotation = Vector3.ZERO
     car.current_speed = 0.0
     car.set_camera_inside(false)
