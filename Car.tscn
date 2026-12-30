@@ -3,9 +3,12 @@
 [ext_resource type="Script" path="res://car.gd" id="1"]
 
 [sub_resource type="StandardMaterial3D" id="PaintMaterial"]
-albedo_color = Color(0.72, 0.055, 0.035, 1)
-metallic = 0.55
-roughness = 0.3
+albedo_color = Color(0.025, 0.12, 0.48, 1)
+metallic = 0.62
+roughness = 0.24
+clearcoat_enabled = true
+clearcoat = 0.85
+clearcoat_roughness = 0.12
 
 [sub_resource type="StandardMaterial3D" id="GlassMaterial"]
 albedo_color = Color(0.025, 0.09, 0.14, 1)
@@ -59,7 +62,7 @@ size = Vector3(1.48, 0.12, 1.78)
 top_radius = 0.34
 bottom_radius = 0.34
 height = 0.24
-radial_segments = 28
+radial_segments = 48
 
 [sub_resource type="BoxMesh" id="DetailMesh"]
 material = SubResource("ChromeMaterial")
