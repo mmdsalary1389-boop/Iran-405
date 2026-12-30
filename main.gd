@@ -7,32 +7,40 @@ extends Node3D
 var speed_label: Label
 var distance_label: Label
 var status_label: Label
-var dashboard_panel: Panel
+var touch_actions: Dictionary = {}
+var traffic: Array[Node3D] = []
 var distance_m := 0.0
 var night_mode := false
 var rainy := false
-var traffic: Array[Node3D] = []
-var traffic_speed := 17.0
+var driving := false
+var traffic_pause: Dictionary = {}
 var wet_road_material: StandardMaterial3D
-var touch_actions: Dictionary = {}
+var ui_root: Control
+var lobby: Control
+var game_hud: Control
+var sun_mesh: MeshInstance3D
+var city_limit := 230.0
 
 func _ready() -> void:
     _setup_environment()
+    _build_city()
     _build_hud()
     _spawn_traffic()
-    _update_dashboard()
+    _show_lobby()
 
 func _process(delta: float) -> void:
+    if not driving:
+        return
     distance_m += maxf(car.current_speed, 0.0) * delta
     speed_label.text = "سرعت  %03d km/h" % int(absf(car.current_speed) * 3.6)
     distance_label.text = "مسافت  %.2f km" % (distance_m / 1000.0)
-    for vehicle in traffic:
-        vehicle.position.z += traffic_speed * delta
-        if vehicle.position.z > 18.0:
-            vehicle.position.z = -150.0 - randf_range(0.0, 100.0)
-            vehicle.position.x = [-3.0, 0.0, 3.0][randi() % 3]
+    _update_traffic(delta)
+    _check_traffic_collisions()
+    _keep_car_in_city()
 
 func _input(event: InputEvent) -> void:
+    if not driving:
+        return
     if event is InputEventScreenTouch:
         if event.pressed:
             var action := _touch_action_at(event.position)
@@ -41,24 +49,21 @@ func _input(event: InputEvent) -> void:
         else:
             touch_actions.erase(event.index)
         _apply_touch_actions()
-    elif event is InputEventScreenDrag:
-        if touch_actions.has(event.index):
-            var action := _touch_action_at(event.position)
-            if action == "":
-                touch_actions.erase(event.index)
-            else:
-                touch_actions[event.index] = action
-            _apply_touch_actions()
+    elif event is InputEventScreenDrag and touch_actions.has(event.index):
+        var action := _touch_action_at(event.position)
+        if action == "":
+            touch_actions.erase(event.index)
+        else:
+            touch_actions[event.index] = action
+        _apply_touch_actions()
 
 func _touch_action_at(point: Vector2) -> String:
     var size := get_viewport().get_visible_rect().size
-    if point.y < size.y * 0.68:
+    if point.y < size.y * 0.62:
         return ""
-    if point.x < size.x * 0.48:
-        return "left" if point.x < size.x * 0.24 else "right"
-    if point.x > size.x * 0.52:
-        return "brake" if point.x < size.x * 0.76 else "gas"
-    return ""
+    if point.x < size.x * 0.5:
+        return "left" if point.x < size.x * 0.25 else "right"
+    return "brake" if point.x < size.x * 0.75 else "gas"
 
 func _apply_touch_actions() -> void:
     car.touch_left = touch_actions.values().has("left")
@@ -71,28 +76,162 @@ func _setup_environment() -> void:
     env.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.12, 0.35, 0.68)
+    sky_material.sky_horizon_color = Color(0.72, 0.78, 0.84)
+    sky_material.ground_bottom_color = Color(0.18, 0.2, 0.17)
+    sky_material.ground_horizon_color = Color(0.55, 0.58, 0.52)
     sky.sky_material = sky_material
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.55, 0.62, 0.72)
-    env.ambient_light_energy = 0.7
+    env.ambient_light_color = Color(0.62, 0.68, 0.78)
+    env.ambient_light_energy = 0.8
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.glow_enabled = true
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 100.0
+    sun.directional_shadow_max_distance = 160.0
+    sun.light_energy = 1.25
+    _make_sun_disc()
+
+func _make_sun_disc() -> void:
+    sun_mesh = MeshInstance3D.new()
+    var sphere := SphereMesh.new()
+    sphere.radius = 7.0
+    sphere.height = 14.0
+    sun_mesh.mesh = sphere
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(1.0, 0.78, 0.34)
+    mat.emission_enabled = true
+    mat.emission = Color(1.0, 0.55, 0.18)
+    mat.emission_energy_multiplier = 2.2
+    sun_mesh.material_override = mat
+    sun_mesh.position = Vector3(-95, 105, -175)
+    add_child(sun_mesh)
+
+func _build_city() -> void:
+    var ground := StaticBody3D.new()
+    ground.name = "CityGround"
+    var ground_mesh := MeshInstance3D.new()
+    var plane := BoxMesh.new()
+    plane.size = Vector3(520, 1.0, 520)
+    ground_mesh.mesh = plane
+    var ground_mat := StandardMaterial3D.new()
+    ground_mat.albedo_color = Color(0.25, 0.31, 0.22)
+    ground_mat.roughness = 1.0
+    ground_mesh.material_override = ground_mat
+    ground.add_child(ground_mesh)
+    var ground_shape := CollisionShape3D.new()
+    var box := BoxShape3D.new()
+    box.size = plane.size
+    ground_shape.shape = box
+    ground.add_child(ground_shape)
+    ground.position.y = -0.65
+    add_child(ground)
+
+    var road_mat := StandardMaterial3D.new()
+    road_mat.albedo_color = Color(0.075, 0.082, 0.09)
+    road_mat.roughness = 0.78
+    var line_mat := StandardMaterial3D.new()
+    line_mat.albedo_color = Color(0.88, 0.82, 0.62)
+    line_mat.emission_enabled = true
+    line_mat.emission = Color(0.12, 0.1, 0.04)
+    for i in range(-4, 5):
+        _add_city_box("RoadEastWest", Vector3(0, -0.08, i * 48.0), Vector3(520, 0.12, 13), road_mat, false)
+        _add_city_box("RoadNorthSouth", Vector3(i * 48.0, -0.075, 0), Vector3(13, 0.13, 520), road_mat, false)
+        for j in range(-10, 11):
+            _add_city_box("LaneMark", Vector3(j * 23.0, 0.01, i * 48.0), Vector3(5.0, 0.025, 0.18), line_mat, false)
+            _add_city_box("LaneMark", Vector3(i * 48.0, 0.01, j * 23.0), Vector3(0.18, 0.025, 5.0), line_mat, false)
+    _add_asphalt_cracks(road_mat)
+    _add_city_buildings()
+
+func _add_city_box(node_name: String, pos: Vector3, dimensions: Vector3, material: Material, solid: bool) -> void:
+    var holder: Node3D
+    if solid:
+        holder = StaticBody3D.new()
+        var shape := CollisionShape3D.new()
+        var collision := BoxShape3D.new()
+        collision.size = dimensions
+        shape.shape = collision
+        holder.add_child(shape)
+    else:
+        holder = Node3D.new()
+    holder.name = node_name
+    var mesh_node := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    mesh_node.mesh = mesh
+    mesh_node.material_override = material
+    holder.add_child(mesh_node)
+    holder.position = pos
+    add_child(holder)
+
+func _add_asphalt_cracks(road_mat: Material) -> void:
+    var crack_mat := StandardMaterial3D.new()
+    crack_mat.albedo_color = Color(0.025, 0.027, 0.03)
+    crack_mat.roughness = 1.0
+    for i in range(65):
+        var x := randf_range(-220.0, 220.0)
+        var z := randf_range(-220.0, 220.0)
+        if absf(fposmod(x + 24.0, 48.0) - 24.0) > 7.0 and absf(fposmod(z + 24.0, 48.0) - 24.0) > 7.0:
+            continue
+        var crack := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(randf_range(0.6, 2.8), 0.018, 0.045)
+        crack.mesh = mesh
+        crack.material_override = crack_mat
+        crack.position = Vector3(x, 0.015, z)
+        crack.rotation.y = randf_range(-0.8, 0.8)
+        add_child(crack)
+
+func _add_city_buildings() -> void:
+    var palette := [Color(0.62, 0.54, 0.43), Color(0.72, 0.68, 0.58), Color(0.48, 0.52, 0.55), Color(0.75, 0.7, 0.61)]
+    for x in range(-4, 5):
+        for z in range(-4, 5):
+            if x == 0 and z == 0:
+                continue
+            var bx := float(x) * 48.0
+            var bz := float(z) * 48.0
+            for side_x in [-1.0, 1.0]:
+                for side_z in [-1.0, 1.0]:
+                    var h := randf_range(8.0, 24.0)
+                    var building_mat := StandardMaterial3D.new()
+                    building_mat.albedo_color = palette[randi() % palette.size()]
+                    building_mat.roughness = 0.92
+                    var dims := Vector3(randf_range(11.0, 15.0), h, randf_range(12.0, 16.0))
+                    var pos := Vector3(bx + side_x * 15.5, h * 0.5, bz + side_z * 15.5)
+                    _add_city_box("CityBuilding", pos, dims, building_mat, true)
+                    _add_windows(pos, dims)
+
+func _add_windows(center: Vector3, dims: Vector3) -> void:
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.18, 0.35, 0.42)
+    glass.metallic = 0.18
+    glass.roughness = 0.28
+    for floor_i in range(1, int(dims.y / 3.5)):
+        for side in [-1.0, 1.0]:
+            var window := MeshInstance3D.new()
+            var mesh := BoxMesh.new()
+            mesh.size = Vector3(0.9, 1.25, 0.08)
+            window.mesh = mesh
+            window.material_override = glass
+            window.position = center + Vector3(side * dims.x * 0.28, -dims.y * 0.5 + floor_i * 3.0, -dims.z * 0.5 - 0.05)
+            add_child(window)
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
-    var root := Control.new()
-    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    layer.add_child(root)
+    ui_root = Control.new()
+    ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(ui_root)
+
+    game_hud = Control.new()
+    game_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    game_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    ui_root.add_child(game_hud)
 
     var top := VBoxContainer.new()
     top.position = Vector2(18, 14)
-    top.add_theme_constant_override("separation", 3)
-    root.add_child(top)
+    game_hud.add_child(top)
     speed_label = Label.new()
     speed_label.add_theme_font_size_override("font_size", 25)
     speed_label.add_theme_color_override("font_color", Color.WHITE)
@@ -106,29 +245,52 @@ func _build_hud() -> void:
     status_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
     top.add_child(status_label)
 
-    dashboard_panel = Panel.new()
-    dashboard_panel.position = Vector2(18, 102)
-    dashboard_panel.size = Vector2(190, 38)
-    root.add_child(dashboard_panel)
-    var dash_label := Label.new()
-    dash_label.name = "DashboardText"
-    dash_label.text = "IRAN 405  •  READY"
-    dash_label.position = Vector2(10, 7)
-    dash_label.add_theme_font_size_override("font_size", 14)
-    dashboard_panel.add_child(dash_label)
+    _add_touch_visual(game_hud, "◀", 0.02, 0.68, 0.23, 0.98)
+    _add_touch_visual(game_hud, "▶", 0.25, 0.68, 0.46, 0.98)
+    _add_touch_visual(game_hud, "ترمز / عقب", 0.54, 0.68, 0.76, 0.98)
+    _add_touch_visual(game_hud, "گاز", 0.78, 0.68, 0.98, 0.98)
 
-    _add_touch_visual(root, "◀", 0.025, 0.70, 0.205, 0.96)
-    _add_touch_visual(root, "▶", 0.245, 0.70, 0.425, 0.96)
-    _add_touch_visual(root, "ترمز / دنده عقب", 0.575, 0.70, 0.775, 0.96)
-    _add_touch_visual(root, "گاز", 0.795, 0.70, 0.975, 0.96)
+    var actions := HBoxContainer.new()
+    actions.position = Vector2(16, 108)
+    game_hud.add_child(actions)
+    _add_action_button(actions, "چراغ", _toggle_headlights)
+    _add_action_button(actions, "شب/روز", _toggle_day_night)
+    _add_action_button(actions, "هوا", _toggle_weather)
+    _add_action_button(actions, "کابین", _toggle_camera)
+    _add_action_button(actions, "منو", _show_lobby)
 
-    var menu := HBoxContainer.new()
-    menu.position = Vector2(18, 154)
-    menu.add_theme_constant_override("separation", 6)
-    root.add_child(menu)
-    _add_action_button(menu, "چراغ", _toggle_headlights)
-    _add_action_button(menu, "شب/روز", _toggle_day_night)
-    _add_action_button(menu, "هوا", _toggle_weather)
+    lobby = Panel.new()
+    lobby.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    lobby.mouse_filter = Control.MOUSE_FILTER_STOP
+    ui_root.add_child(lobby)
+    var center := VBoxContainer.new()
+    center.anchor_left = 0.18
+    center.anchor_top = 0.24
+    center.anchor_right = 0.82
+    center.anchor_bottom = 0.78
+    center.add_theme_constant_override("separation", 18)
+    lobby.add_child(center)
+    var title := Label.new()
+    title.text = "IRAN 405"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 38)
+    center.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "رانندگی آزاد در شهر"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_font_size_override("font_size", 21)
+    center.add_child(subtitle)
+    var start := Button.new()
+    start.text = "شروع رانندگی"
+    start.custom_minimum_size = Vector2(0, 64)
+    start.add_theme_font_size_override("font_size", 24)
+    start.pressed.connect(_start_driving)
+    center.add_child(start)
+    var hint := Label.new()
+    hint.text = "کنترل لمسی • نمای کابین • ترافیک شهری"
+    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hint.add_theme_font_size_override("font_size", 15)
+    center.add_child(hint)
 
 func _add_touch_visual(parent: Control, caption: String, left: float, top: float, right: float, bottom: float) -> void:
     var button := Button.new()
@@ -137,78 +299,128 @@ func _add_touch_visual(parent: Control, caption: String, left: float, top: float
     button.anchor_top = top
     button.anchor_right = right
     button.anchor_bottom = bottom
-    button.offset_left = 3
-    button.offset_top = 3
-    button.offset_right = -3
-    button.offset_bottom = -3
+    button.offset_left = 4
+    button.offset_top = 4
+    button.offset_right = -4
+    button.offset_bottom = -4
     button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    button.add_theme_font_size_override("font_size", 23)
+    button.add_theme_font_size_override("font_size", 24)
     parent.add_child(button)
 
 func _add_action_button(parent: Node, caption: String, callback: Callable) -> void:
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(76, 42)
-    button.add_theme_font_size_override("font_size", 16)
+    button.add_theme_font_size_override("font_size", 15)
     button.pressed.connect(callback)
     parent.add_child(button)
 
+func _show_lobby() -> void:
+    driving = false
+    touch_actions.clear()
+    _apply_touch_actions()
+    if lobby:
+        lobby.visible = true
+    if game_hud:
+        game_hud.visible = false
+
+func _start_driving() -> void:
+    driving = true
+    if lobby:
+        lobby.visible = false
+    if game_hud:
+        game_hud.visible = true
+    car.global_position = Vector3(0, 0.15, 0)
+    car.rotation = Vector3.ZERO
+    car.current_speed = 0.0
+    car.set_camera_inside(false)
+
+func _toggle_camera() -> void:
+    car.set_camera_inside(not car.camera_inside)
+    status_label.text = "نمای کابین" if car.camera_inside else "نمای بیرونی"
+
 func _toggle_headlights() -> void:
     car.set_headlights(not car.headlights_on)
-    _update_dashboard()
-
-func _update_dashboard() -> void:
-    var dash_text := dashboard_panel.get_node_or_null("DashboardText") as Label
-    if dash_text:
-        dash_text.add_theme_color_override("font_color", Color(0.35, 1.0, 0.55) if car.headlights_on else Color(0.55, 0.58, 0.62))
-    if status_label:
-        status_label.text = "چراغ جلو: روشن" if car.headlights_on else "چراغ جلو: خاموش"
+    status_label.text = "چراغ جلو: روشن" if car.headlights_on else "چراغ جلو: خاموش"
 
 func _toggle_day_night() -> void:
     night_mode = not night_mode
+    sun.visible = not night_mode
+    sun_mesh.visible = not night_mode
+    world_environment.environment.ambient_light_energy = 0.2 if night_mode else 0.8
+    world_environment.environment.background_color = Color(0.012, 0.02, 0.06) if night_mode else Color(0.42, 0.65, 0.85)
     if night_mode:
         world_environment.environment.background_mode = Environment.BG_COLOR
-        sun.light_energy = 0.12
-        sun.light_color = Color(0.45, 0.55, 0.9)
-        world_environment.environment.ambient_light_energy = 0.18
-        world_environment.environment.background_color = Color(0.015, 0.025, 0.07)
     else:
         world_environment.environment.background_mode = Environment.BG_SKY
-        sun.light_energy = 1.2
-        sun.light_color = Color(1.0, 0.92, 0.78)
-        world_environment.environment.ambient_light_energy = 0.7
-        world_environment.environment.background_color = Color(0.42, 0.65, 0.85)
-    if status_label:
-        status_label.text = "حالت شب" if night_mode else "حالت روز"
+    status_label.text = "حالت شب" if night_mode else "حالت روز"
 
 func _toggle_weather() -> void:
     rainy = not rainy
-    var road_surface := get_node_or_null("Road/Surface") as MeshInstance3D
-    if road_surface and road_surface.mesh:
-        if wet_road_material == null:
-            var source_material := road_surface.mesh.surface_get_material(0) as StandardMaterial3D
-            if source_material:
-                wet_road_material = source_material.duplicate() as StandardMaterial3D
-                road_surface.set_surface_override_material(0, wet_road_material)
-        if wet_road_material:
-            wet_road_material.roughness = 0.12 if rainy else 0.42
-            wet_road_material.metallic = 0.25 if rainy else 0.0
-    if status_label:
-        status_label.text = "هوا: بارانی" if rainy else "هوا: صاف"
+    var road_mat := StandardMaterial3D.new()
+    road_mat.albedo_color = Color(0.055, 0.065, 0.075) if rainy else Color(0.075, 0.082, 0.09)
+    road_mat.roughness = 0.18 if rainy else 0.78
+    road_mat.metallic = 0.22 if rainy else 0.0
+    for node in get_children():
+        if node is MeshInstance3D and node.name == "RoadSurface":
+            node.material_override = road_mat
+    status_label.text = "هوا: بارانی" if rainy else "هوا: صاف"
 
 func _spawn_traffic() -> void:
-    for i in range(5):
-        var vehicle := Node3D.new()
-        vehicle.position = Vector3([-3.0, 0.0, 3.0][i % 3], 0.65, -55.0 - float(i) * 28.0)
+    for i in range(16):
+        var vehicle := StaticBody3D.new()
+        vehicle.name = "TrafficVehicle"
         var body := MeshInstance3D.new()
         var mesh := BoxMesh.new()
-        mesh.size = Vector3(1.7, 1.1, 3.6)
+        mesh.size = Vector3(1.85, 1.0, 3.8)
         body.mesh = mesh
-        var material := StandardMaterial3D.new()
-        material.albedo_color = [Color(0.72, 0.12, 0.08), Color(0.12, 0.25, 0.65), Color(0.7, 0.7, 0.68)][i % 3]
-        material.metallic = 0.45
-        material.roughness = 0.28
-        body.material_override = material
+        var paint := StandardMaterial3D.new()
+        paint.albedo_color = [Color(0.72, 0.12, 0.08), Color(0.12, 0.25, 0.65), Color(0.72, 0.7, 0.62), Color(0.12, 0.13, 0.14)][i % 4]
+        paint.metallic = 0.35
+        paint.roughness = 0.3
+        body.material_override = paint
+        body.position.y = 0.65
         vehicle.add_child(body)
+        var shape_node := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(2.0, 1.4, 4.1)
+        shape_node.shape = shape
+        shape_node.position.y = 0.65
+        vehicle.add_child(shape_node)
+        var lane := [-3.0, 0.0, 3.0][i % 3]
+        vehicle.position = Vector3(lane, 0.0, -30.0 - float(i) * 17.0)
+        vehicle.set_meta("lane", lane)
+        vehicle.set_meta("speed", randf_range(7.0, 15.0))
+        vehicle.set_meta("heading", Vector3.FORWARD)
         add_child(vehicle)
         traffic.append(vehicle)
+
+func _update_traffic(delta: float) -> void:
+    for vehicle in traffic:
+        var pause := float(traffic_pause.get(vehicle.get_instance_id(), 0.0))
+        if pause > 0.0:
+            traffic_pause[vehicle.get_instance_id()] = maxf(0.0, pause - delta)
+            continue
+        var lane := float(vehicle.get_meta("lane"))
+        var speed := float(vehicle.get_meta("speed"))
+        vehicle.position.z += speed * delta
+        if vehicle.position.z > 235.0:
+            vehicle.position.z = -235.0 - randf_range(0.0, 65.0)
+            vehicle.position.x = lane + randf_range(-0.25, 0.25)
+
+func _check_traffic_collisions() -> void:
+    for vehicle in traffic:
+        var delta := vehicle.global_position - car.global_position
+        if absf(delta.x) < 1.75 and absf(delta.z) < 3.3 and absf(delta.y) < 1.5:
+            car.current_speed = move_toward(car.current_speed, 0.0, 24.0)
+            traffic_pause[vehicle.get_instance_id()] = 1.0
+            status_label.text = "برخورد با خودرو! سرعت کم شد"
+            vehicle.position.z -= 5.0
+            break
+
+func _keep_car_in_city() -> void:
+    car.global_position.x = clampf(car.global_position.x, -city_limit, city_limit)
+    car.global_position.z = clampf(car.global_position.z, -city_limit, city_limit)
+    if car.global_position.y < -0.2:
+        car.global_position.y = 0.2
+        car.velocity.y = 0.0
