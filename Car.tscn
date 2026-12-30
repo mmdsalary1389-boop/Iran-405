@@ -3,9 +3,9 @@
 [ext_resource type="Script" path="res://car.gd" id="1"]
 
 [sub_resource type="StandardMaterial3D" id="PaintMaterial"]
-albedo_color = Color(0.025, 0.12, 0.48, 1)
-metallic = 0.62
-roughness = 0.24
+albedo_color = Color(0.92, 0.93, 0.95, 1)
+metallic = 0.58
+roughness = 0.22
 clearcoat_enabled = true
 clearcoat = 0.85
 clearcoat_roughness = 0.12
