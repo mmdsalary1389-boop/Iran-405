@@ -25,6 +25,7 @@ func _ready() -> void:
     _add_input("left", KEY_A)
     _add_input("right", KEY_D)
     _create_headlights()
+    _add_405_body_details()
     _create_cabin_dashboard()
     set_camera_inside(false)
 
@@ -34,6 +35,68 @@ func _add_input(action_name: String, key: Key) -> void:
         var event := InputEventKey.new()
         event.physical_keycode = key
         InputMap.action_add_event(action_name, event)
+
+
+func _add_405_body_details() -> void:
+    var chrome := StandardMaterial3D.new()
+    chrome.albedo_color = Color(0.58, 0.61, 0.64)
+    chrome.metallic = 0.88
+    chrome.roughness = 0.2
+
+    var black := StandardMaterial3D.new()
+    black.albedo_color = Color(0.012, 0.016, 0.02)
+    black.roughness = 0.42
+
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.025, 0.09, 0.14)
+    glass.metallic = 0.22
+    glass.roughness = 0.16
+
+    # Classic 405 front grille and horizontal chrome trim.
+    _add_detail_box("FrontGrille", Vector3(0, 0.79, -2.23), Vector3(0.82, 0.18, 0.055), black)
+    for x in [-0.27, -0.09, 0.09, 0.27]:
+        _add_detail_box("GrilleBar", Vector3(x, 0.79, -2.265), Vector3(0.025, 0.15, 0.018), chrome)
+    _add_detail_box("FrontChromeTrim", Vector3(0, 0.61, -2.235), Vector3(1.55, 0.035, 0.035), chrome)
+    _add_detail_box("RearChromeTrim", Vector3(0, 0.61, 2.235), Vector3(1.55, 0.035, 0.035), chrome)
+
+    # Door handles, side mouldings and mirrors preserve the sedan silhouette.
+    for side in [-1.0, 1.0]:
+        for z in [-0.68, 0.72]:
+            _add_detail_box("DoorHandle", Vector3(side * 0.925, 1.02, z), Vector3(0.035, 0.055, 0.22), chrome)
+        _add_detail_box("SideMoulding", Vector3(side * 0.925, 0.68, 0.05), Vector3(0.035, 0.055, 2.45), chrome)
+        _add_detail_box("SideMirrorStem", Vector3(side * 0.86, 1.23, -0.82), Vector3(0.16, 0.045, 0.06), black)
+        _add_detail_box("SideMirror", Vector3(side * 0.98, 1.28, -0.82), Vector3(0.18, 0.12, 0.22), chrome)
+
+    # Windscreen and rear-window frames add definition to the 405 cabin.
+    _add_detail_box("WindscreenLowerTrim", Vector3(0, 1.12, -1.06), Vector3(1.43, 0.035, 0.045), chrome)
+    _add_detail_box("RearGlassLowerTrim", Vector3(0, 1.12, 1.22), Vector3(1.40, 0.035, 0.045), chrome)
+    _add_detail_box("FrontPlate", Vector3(0, 0.55, -2.255), Vector3(0.48, 0.13, 0.025), chrome)
+    _add_detail_box("RearPlate", Vector3(0, 0.55, 2.255), Vector3(0.48, 0.13, 0.025), chrome)
+
+    # Hub caps on all four wheels.
+    for x in [-0.92, 0.92]:
+        for z in [-1.3, 1.3]:
+            var hub := MeshInstance3D.new()
+            var hub_mesh := CylinderMesh.new()
+            hub_mesh.top_radius = 0.16
+            hub_mesh.bottom_radius = 0.16
+            hub_mesh.height = 0.035
+            hub_mesh.radial_segments = 32
+            hub.mesh = hub_mesh
+            hub.material_override = chrome
+            hub.position = Vector3(x * 1.012, 0.34, z)
+            hub.rotation_degrees = Vector3(0, 0, 90)
+            add_child(hub)
+
+func _add_detail_box(node_name: String, pos: Vector3, dimensions: Vector3, material: Material) -> void:
+    var detail := MeshInstance3D.new()
+    detail.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    detail.mesh = mesh
+    detail.material_override = material
+    detail.position = pos
+    add_child(detail)
 
 func _create_headlights() -> void:
     left_headlight = SpotLight3D.new()
