@@ -340,9 +340,9 @@ func _build_hud() -> void:
     status_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
     top.add_child(status_label)
 
-    _add_touch_visual(game_hud, "◉ فرمان", 0.02, 0.68, 0.48, 0.98)
-    _add_touch_visual(game_hud, "ترمز / عقب", 0.52, 0.68, 0.74, 0.98)
-    _add_touch_visual(game_hud, "گاز", 0.76, 0.68, 0.98, 0.98)
+    _add_touch_visual(game_hud, "◉ فرمان", 0.01, 0.60, 0.49, 0.99)
+    _add_touch_visual(game_hud, "ترمز / عقب", 0.50, 0.60, 0.75, 0.99)
+    _add_touch_visual(game_hud, "گاز", 0.76, 0.60, 0.99, 0.99)
 
     var actions := HBoxContainer.new()
     actions.position = Vector2(16, 108)
@@ -398,7 +398,10 @@ func _add_touch_visual(parent: Control, caption: String, left: float, top: float
     button.offset_right = -4
     button.offset_bottom = -4
     button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    button.add_theme_font_size_override("font_size", 24)
+    button.add_theme_font_size_override("font_size", 30)
+    button.add_theme_color_override("font_color", Color.WHITE)
+    button.add_theme_color_override("font_hover_color", Color.WHITE)
+    button.add_theme_color_override("font_pressed_color", Color.WHITE)
     parent.add_child(button)
 
 func _add_action_button(parent: Node, caption: String, callback: Callable) -> void:
