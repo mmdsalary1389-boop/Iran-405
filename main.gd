@@ -45,31 +45,44 @@ func _input(event: InputEvent) -> void:
         if event.pressed:
             var action := _touch_action_at(event.position)
             if action != "":
-                touch_actions[event.index] = action
+                touch_actions[event.index] = {"action": action, "position": event.position}
         else:
             touch_actions.erase(event.index)
         _apply_touch_actions()
     elif event is InputEventScreenDrag and touch_actions.has(event.index):
-        var action := _touch_action_at(event.position)
-        if action == "":
-            touch_actions.erase(event.index)
-        else:
-            touch_actions[event.index] = action
+        var touch: Dictionary = touch_actions[event.index]
+        touch["position"] = event.position
+        touch_actions[event.index] = touch
         _apply_touch_actions()
 
 func _touch_action_at(point: Vector2) -> String:
     var size := get_viewport().get_visible_rect().size
     if point.y < size.y * 0.62:
         return ""
-    if point.x < size.x * 0.5:
-        return "left" if point.x < size.x * 0.25 else "right"
-    return "brake" if point.x < size.x * 0.75 else "gas"
+    if point.x < size.x * 0.48:
+        return "steer"
+    return "brake" if point.x < size.x * 0.74 else "gas"
 
 func _apply_touch_actions() -> void:
-    car.touch_left = touch_actions.values().has("left")
-    car.touch_right = touch_actions.values().has("right")
-    car.touch_gas = touch_actions.values().has("gas")
-    car.touch_brake = touch_actions.values().has("brake")
+    var steering := 0.0
+    var size := get_viewport().get_visible_rect().size
+    var wheel_center := size.x * 0.24
+    var wheel_range := size.x * 0.20
+    car.touch_gas = false
+    car.touch_brake = false
+    for touch_value in touch_actions.values():
+        var touch: Dictionary = touch_value
+        var action: String = touch.get("action", "")
+        var point: Vector2 = touch.get("position", Vector2.ZERO)
+        if action == "steer":
+            steering = clampf((point.x - wheel_center) / wheel_range, -1.0, 1.0)
+        elif action == "gas":
+            car.touch_gas = true
+        elif action == "brake":
+            car.touch_brake = true
+    car.touch_steer = steering
+    car.touch_left = false
+    car.touch_right = false
 
 func _setup_environment() -> void:
     var env := world_environment.environment
@@ -327,10 +340,9 @@ func _build_hud() -> void:
     status_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
     top.add_child(status_label)
 
-    _add_touch_visual(game_hud, "◀", 0.02, 0.68, 0.23, 0.98)
-    _add_touch_visual(game_hud, "▶", 0.25, 0.68, 0.46, 0.98)
-    _add_touch_visual(game_hud, "ترمز / عقب", 0.54, 0.68, 0.76, 0.98)
-    _add_touch_visual(game_hud, "گاز", 0.78, 0.68, 0.98, 0.98)
+    _add_touch_visual(game_hud, "◉ فرمان", 0.02, 0.68, 0.48, 0.98)
+    _add_touch_visual(game_hud, "ترمز / عقب", 0.52, 0.68, 0.74, 0.98)
+    _add_touch_visual(game_hud, "گاز", 0.76, 0.68, 0.98, 0.98)
 
     var actions := HBoxContainer.new()
     actions.position = Vector2(16, 108)
