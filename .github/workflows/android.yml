@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build IRAN 405 Android APK
 
 on:
   push:
@@ -6,40 +6,54 @@ on:
       - feature/iran405-playable-foundation
   workflow_dispatch:
 
+concurrency:
+  group: iran405-android-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.3
     steps:
-      - name: Checkout
+      - name: Checkout project
         uses: actions/checkout@v4
         with:
           lfs: true
 
-      - name: Configure Godot Android export
+      - name: Check Android export template
         shell: bash
         run: |
-          mkdir -p ~/.local/share/godot/export_templates
-          mkdir -p ~/.config
-          if [ -d /root/.config/godot ]; then
-            cp -a /root/.config/godot ~/.config/
-          fi
+          set -eux
+          godot --version
+          mkdir -p "$HOME/.local/share/godot/export_templates"
           if [ -d /root/.local/share/godot/export_templates/4.3.stable ]; then
-            cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
+            cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
           fi
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 2 -type f | head -30
 
-      - name: Import project and build APK
+      - name: Validate project
         shell: bash
         run: |
-          mkdir -p build
+          set -eux
           godot --headless --path . --editor --quit
-          godot --headless --path . --export-debug "Android" build/IRAN-405-debug.apk
+
+      - name: Export Android APK
+        shell: bash
+        run: |
+          set -eux
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/IRAN-405.apk
+          test -s build/IRAN-405.apk
+          ls -lh build/IRAN-405.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: IRAN-405-Android-APK
-          path: build/IRAN-405-debug.apk
+          path: build/IRAN-405.apk
           if-no-files-found: error
           retention-days: 14
