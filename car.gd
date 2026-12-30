@@ -8,6 +8,8 @@ extends CharacterBody3D
 
 var current_speed: float = 0.0
 var touch_steering: float = 0.0
+var touch_left: bool = false
+var touch_right: bool = false
 var touch_gas: bool = false
 var touch_brake: bool = false
 var headlights_on: bool = false
@@ -51,10 +53,14 @@ func set_headlights(enabled: bool) -> void:
 func _physics_process(delta: float) -> void:
     var gas := Input.is_action_pressed("gas") or touch_gas
     var brake := Input.is_action_pressed("brake") or touch_brake
-    var steering := Input.get_axis("left", "right") + touch_steering
+    var steering := Input.get_axis("left", "right")
+    if touch_left:
+        steering -= 1.0
+    if touch_right:
+        steering += 1.0
     steering = clampf(steering, -1.0, 1.0)
 
-    if gas:
+    if gas and not brake:
         current_speed = move_toward(current_speed, max_speed, acceleration * delta)
     elif brake:
         current_speed = move_toward(current_speed, -8.0, braking * delta)
@@ -72,3 +78,9 @@ func _physics_process(delta: float) -> void:
         velocity.y = 0.0
 
     move_and_slide()
+    if global_position.x < -6.0:
+        global_position.x = -6.0
+        velocity.x = maxf(velocity.x, 0.0)
+    elif global_position.x > 6.0:
+        global_position.x = 6.0
+        velocity.x = minf(velocity.x, 0.0)
