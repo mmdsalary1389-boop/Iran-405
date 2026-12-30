@@ -1,71 +1,15 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=3 format=3]
 
-[sub_resource type="StandardMaterial3D" id="RoadMaterial"]
-albedo_color = Color(0.075, 0.085, 0.095, 1)
-roughness = 0.42
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+albedo_color = Color(0.25, 0.31, 0.22, 1)
+roughness = 1.0
 
-[sub_resource type="StandardMaterial3D" id="LineMaterial"]
-albedo_color = Color(0.95, 0.9, 0.7, 1)
-emission_enabled = true
-emission = Color(0.35, 0.32, 0.22, 1)
+[sub_resource type="BoxMesh" id="GroundMesh"]
+material = SubResource("GroundMaterial")
+size = Vector3(520, 1, 520)
 
-[sub_resource type="BoxMesh" id="RoadMesh"]
-material = SubResource("RoadMaterial")
-size = Vector3(16, 0.2, 4000)
-
-[sub_resource type="BoxShape3D" id="RoadShape"]
-size = Vector3(16, 0.2, 4000)
-
-[sub_resource type="BoxMesh" id="LineMesh"]
-material = SubResource("LineMaterial")
-size = Vector3(0.14, 0.025, 5)
-
-[node name="Road" type="StaticBody3D"]
+[node name="Road" type="Node3D"]
 
 [node name="Surface" type="MeshInstance3D" parent="."]
-position = Vector3(0, -0.1, -1900)
-mesh = SubResource("RoadMesh")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, -0.1, -1900)
-shape = SubResource("RoadShape")
-
-[node name="Line1" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, 0)
-mesh = SubResource("LineMesh")
-[node name="Line2" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -15)
-mesh = SubResource("LineMesh")
-[node name="Line3" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -30)
-mesh = SubResource("LineMesh")
-[node name="Line4" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -45)
-mesh = SubResource("LineMesh")
-[node name="Line5" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -60)
-mesh = SubResource("LineMesh")
-[node name="Line6" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -75)
-mesh = SubResource("LineMesh")
-[node name="Line7" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -90)
-mesh = SubResource("LineMesh")
-[node name="Line8" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -105)
-mesh = SubResource("LineMesh")
-[node name="Line9" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -120)
-mesh = SubResource("LineMesh")
-[node name="Line10" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -135)
-mesh = SubResource("LineMesh")
-[node name="Line11" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -150)
-mesh = SubResource("LineMesh")
-[node name="Line12" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -165)
-mesh = SubResource("LineMesh")
-[node name="Line13" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.015, -180)
-mesh = SubResource("LineMesh")
+position = Vector3(0, -0.65, 0)
+mesh = SubResource("GroundMesh")
