@@ -2,6 +2,20 @@
 
 [ext_resource type="Script" path="res://car.gd" id="1"]
 
+[sub_resource type="StandardMaterial3D" id="PaintMaterial"]
+albedo_color = Color(0.72, 0.08, 0.055, 1)
+metallic = 0.72
+roughness = 0.24
+
+[sub_resource type="StandardMaterial3D" id="GlassMaterial"]
+albedo_color = Color(0.08, 0.18, 0.25, 1)
+metallic = 0.35
+roughness = 0.12
+
+[sub_resource type="StandardMaterial3D" id="TireMaterial"]
+albedo_color = Color(0.025, 0.03, 0.035, 1)
+roughness = 0.9
+
 [sub_resource type="BoxMesh" id="BodyMesh"]
 material = SubResource("PaintMaterial")
 size = Vector3(1.8, 0.8, 4.0)
@@ -9,30 +23,15 @@ size = Vector3(1.8, 0.8, 4.0)
 [sub_resource type="BoxShape3D" id="BodyShape"]
 size = Vector3(1.8, 0.8, 4.0)
 
-[sub_resource type="StandardMaterial3D" id="PaintMaterial"]
-albedo_color = Color(0.72, 0.08, 0.055, 1)
-metallic = 0.72
-roughness = 0.24
-
 [sub_resource type="BoxMesh" id="CabinMesh"]
-material = SubResource("PaintMaterial")
+material = SubResource("GlassMaterial")
 size = Vector3(1.48, 0.62, 1.9)
-
-[sub_resource type="StandardMaterial3D" id="GlassMaterial"]
-albedo_color = Color(0.08, 0.18, 0.25, 0.72)
-metallic = 0.35
-roughness = 0.12
-transparency = 1
 
 [sub_resource type="CylinderMesh" id="WheelMesh"]
 top_radius = 0.34
 bottom_radius = 0.34
 height = 0.24
 radial_segments = 20
-
-[sub_resource type="StandardMaterial3D" id="TireMaterial"]
-albedo_color = Color(0.025, 0.03, 0.035, 1)
-roughness = 0.9
 
 [node name="Car" type="CharacterBody3D"]
 script = ExtResource("1")
@@ -44,18 +43,6 @@ mesh = SubResource("BodyMesh")
 [node name="Cabin" type="MeshInstance3D" parent="."]
 position = Vector3(0, 1.38, 0.08)
 mesh = SubResource("CabinMesh")
-
-[node name="FrontGlass" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1.42, -0.91)
-mesh = SubResource("CabinMesh")
-scale = Vector3(0.91, 0.56, 0.06)
-material_override = SubResource("GlassMaterial")
-
-[node name="RearGlass" type="MeshInstance3D" parent="."]
-position = Vector3(0, 1.42, 1.06)
-mesh = SubResource("CabinMesh")
-scale = Vector3(0.91, 0.56, 0.06)
-material_override = SubResource("GlassMaterial")
 
 [node name="WheelFrontLeft" type="MeshInstance3D" parent="."]
 position = Vector3(-0.91, 0.34, -1.25)
