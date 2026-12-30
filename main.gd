@@ -13,6 +13,7 @@ var night_mode := false
 var rainy := false
 var traffic: Array[Node3D] = []
 var traffic_speed := 17.0
+var wet_road_material: StandardMaterial3D
 
 func _ready() -> void:
     _setup_environment()
@@ -165,11 +166,13 @@ func _update_dashboard() -> void:
 func _toggle_day_night() -> void:
     night_mode = not night_mode
     if night_mode:
+        world_environment.environment.background_mode = Environment.BG_COLOR
         sun.light_energy = 0.12
         sun.light_color = Color(0.45, 0.55, 0.9)
         world_environment.environment.ambient_light_energy = 0.18
         world_environment.environment.background_color = Color(0.015, 0.025, 0.07)
     else:
+        world_environment.environment.background_mode = Environment.BG_SKY
         sun.light_energy = 1.2
         sun.light_color = Color(1.0, 0.92, 0.78)
         world_environment.environment.ambient_light_energy = 0.7
@@ -180,10 +183,15 @@ func _toggle_day_night() -> void:
 func _toggle_weather() -> void:
     rainy = not rainy
     var road_surface := get_node_or_null("Road/Surface") as MeshInstance3D
-    if road_surface and road_surface.material_override is StandardMaterial3D:
-        var mat := road_surface.material_override as StandardMaterial3D
-        mat.roughness = 0.12 if rainy else 0.42
-        mat.metallic = 0.25 if rainy else 0.0
+    if road_surface and road_surface.mesh:
+        if wet_road_material == null:
+            var source_material := road_surface.mesh.surface_get_material(0) as StandardMaterial3D
+            if source_material:
+                wet_road_material = source_material.duplicate() as StandardMaterial3D
+                road_surface.set_surface_override_material(0, wet_road_material)
+        if wet_road_material:
+            wet_road_material.roughness = 0.12 if rainy else 0.42
+            wet_road_material.metallic = 0.25 if rainy else 0.0
     if status_label:
         status_label.text = "هوا: بارانی" if rainy else "هوا: صاف"
 
